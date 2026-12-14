@@ -1,4 +1,5 @@
-from app.core.security import decode_access_token
+import uuid
+from app.core.security import create_access_token, decode_access_token
 
 EMAIL = "me@example.com"
 PASSWORD = "longenough"
@@ -77,5 +78,31 @@ def test_login_wrong_password_returns_401(client):
 
 def test_login_unknown_email_returns_401(client):
     response = login(client, email="nobody@example.com")
+
+    assert response.status_code == 401
+
+def test_me_requires_token(client):
+    response = client.get("/auth/me")
+
+    assert response.status_code == 401
+
+
+def test_me_returns_current_user(client, auth_headers):
+    response = client.get("/auth/me", headers=auth_headers)
+
+    assert response.status_code == 200
+    assert response.json()["email"] == EMAIL
+
+
+def test_me_rejects_garbage_token(client):
+    response = client.get("/auth/me", headers={"Authorization": "Bearer not-a-token"})
+
+    assert response.status_code == 401
+
+
+def test_me_rejects_valid_token_for_unknown_user(client):
+    token = create_access_token(str(uuid.uuid4()))
+
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
 
     assert response.status_code == 401
