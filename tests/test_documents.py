@@ -88,3 +88,87 @@ def test_cannot_read_someone_elses_document(client, auth_headers, other_auth_hea
     response = client.get(f"/documents/{theirs['id']}", headers=auth_headers)
 
     assert response.status_code == 404
+
+def test_update_title_keeps_content(client, auth_headers):
+    created = make_document(client, auth_headers, content="original").json()
+
+    response = client.patch(
+        f"/documents/{created['id']}", json={"title": "Changed"}, headers=auth_headers
+    )
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "Changed"
+    assert response.json()["content"] == "original"
+
+
+def test_cannot_update_someone_elses_document(client, auth_headers, other_auth_headers):
+    theirs = make_document(client, other_auth_headers, title="theirs").json()
+
+    response = client.patch(
+        f"/documents/{theirs['id']}", json={"title": "hacked"}, headers=auth_headers
+    )
+
+    assert response.status_code == 404
+    still = client.get(f"/documents/{theirs['id']}", headers=other_auth_headers)
+    assert still.json()["title"] == "theirs"
+
+
+def test_update_rejects_empty_title(client, auth_headers):
+    created = make_document(client, auth_headers).json()
+
+    response = client.patch(
+        f"/documents/{created['id']}", json={"title": ""}, headers=auth_headers
+    )
+
+    assert response.status_code == 422
+
+
+def test_update_missing_document_returns_404(client, auth_headers):
+    response = client.patch(
+        f"/documents/{uuid.uuid4()}", json={"title": "x"}, headers=auth_headers
+    )
+
+    assert response.status_code == 404
+
+def test_update_rejects_null_title(client, auth_headers):
+    created = make_document(client, auth_headers).json()
+
+    response = client.patch(
+        f"/documents/{created['id']}", json={"title": None}, headers=auth_headers
+    )
+
+    assert response.status_code == 422
+
+def test_delete_document(client, auth_headers):
+    created = make_document(client, auth_headers).json()
+
+    response = client.delete(f"/documents/{created['id']}", headers=auth_headers)
+
+    assert response.status_code == 204
+    assert response.content == b""
+    after = client.get(f"/documents/{created['id']}", headers=auth_headers)
+    assert after.status_code == 404
+
+
+def test_cannot_delete_someone_elses_document(client, auth_headers, other_auth_headers):
+    theirs = make_document(client, other_auth_headers, title="theirs").json()
+
+    response = client.delete(f"/documents/{theirs['id']}", headers=auth_headers)
+
+    assert response.status_code == 404
+    still = client.get(f"/documents/{theirs['id']}", headers=other_auth_headers)
+    assert still.status_code == 200
+    assert still.json()["title"] == "theirs"
+
+
+def test_delete_missing_document_returns_404(client, auth_headers):
+    response = client.delete(f"/documents/{uuid.uuid4()}", headers=auth_headers)
+
+    assert response.status_code == 404
+
+
+def test_update_and_delete_require_login(client):
+    some_id = uuid.uuid4()
+
+    assert client.patch(f"/documents/{some_id}", json={"title": "x"}).status_code == 401
+    assert client.delete(f"/documents/{some_id}").status_code == 401

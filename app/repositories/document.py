@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.document import Document
-from app.schemas.document import DocumentCreate
+from app.schemas.document import DocumentCreate, DocumentUpdate
 
 
 def create_document(db: Session, data: DocumentCreate, owner_id: uuid.UUID) -> Document:
@@ -35,3 +35,23 @@ def list_documents(
         .limit(limit)
     )
     return list(db.scalars(query))
+
+def update_document(
+    db: Session, document_id: uuid.UUID, owner_id: uuid.UUID, data: DocumentUpdate
+) -> Document | None:
+    document = get_document(db, document_id, owner_id)
+    if document is None:
+        return None
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(document, field, value)
+    db.commit()
+    db.refresh(document)
+    return document
+
+def delete_document(db: Session, document_id: uuid.UUID, owner_id: uuid.UUID) -> bool:
+    document = get_document(db, document_id, owner_id)
+    if document is None:
+        return False
+    db.delete(document)
+    db.commit()
+    return True

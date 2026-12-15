@@ -7,7 +7,7 @@ from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.user import User
 from app.repositories import document as repo
-from app.schemas.document import DocumentCreate, DocumentRead
+from app.schemas.document import DocumentCreate, DocumentRead, DocumentUpdate
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -41,3 +41,27 @@ def get_document(
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found")
     return document
+
+@router.patch("/{document_id}", response_model=DocumentRead)
+def update_document(
+    document_id: uuid.UUID,
+    data: DocumentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    document = repo.update_document(
+        db, document_id, owner_id=current_user.id, data=data
+    )
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return document
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(
+    document_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    deleted = repo.delete_document(db, document_id, owner_id=current_user.id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Document not found")
