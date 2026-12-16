@@ -8,7 +8,7 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models import document  # noqa: F401
+from app import models  # noqa: F401
 
 test_url = make_url(settings.database_url).set(database="docmind_test")
 engine = create_engine(test_url)
